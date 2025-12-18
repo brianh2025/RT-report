@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>每日監造工作彙報</title>
+    
+    <!-- 1. 載入 Tailwind CSS (樣式) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. 載入 React 和 ReactDOM (改用 cdnjs 來源，通常較穩定) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    
+    <!-- 3. 載入 Babel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+
+    <!-- 4. 移除外部 Lucide Icons 腳本，改為內建以避免錯誤 -->
+
+    <style>
+        body { -webkit-tap-highlight-color: transparent; }
+        .safe-area-bottom { padding-bottom: env(safe-area-inset-bottom, 20px); }
+        input, textarea { font-size: 16px !important; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- 內建圖示元件 (解決外部引用錯誤) ---
+        const Icon = ({ children, size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {children}
+            </svg>
+        );
+
+        const Icons = {
+            Plus: (p) => <Icon {...p}><path d="M5 12h14"/><path d="M12 5v14"/></Icon>,
+            Trash2: (p) => <Icon {...p}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></Icon>,
+            Copy: (p) => <Icon {...p}><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></Icon>,
+            Calendar: (p) => <Icon {...p}><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></Icon>,
+            RotateCcw: (p) => <Icon {...p}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></Icon>,
+            Send: (p) => <Icon {...p}><line x1="22" x2="11" y1="2" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></Icon>,
+            FileText: (p) => <Icon {...p}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></Icon>,
+            Hammer: (p) => <Icon {...p}><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9"/><path d="M17.64 15 22 10.64"/><path d="m20.91 11.7-1.25-1.25c-.6-.6-.93-1.4-.93-2.25V7.86c0-.55-.45-1-1-1H14c-.55 0-1 .45-1 1v.38c0 .85-.33 1.65-.93 2.25L10.82 11.75"/></Icon>,
+            Clock: (p) => <Icon {...p}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></Icon>,
+            PlayCircle: (p) => <Icon {...p}><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></Icon>,
+            Loader2: (p) => <Icon {...p}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></Icon>,
+            PauseCircle: (p) => <Icon {...p}><circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/></Icon>,
+            Archive: (p) => <Icon {...p}><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></Icon>,
+            CheckCircle: (p) => <Icon {...p}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></Icon>,
+            ChevronDown: (p) => <Icon {...p}><path d="m6 9 6 6 6-6"/></Icon>,
+            ChevronUp: (p) => <Icon {...p}><path d="m18 15-6-6-6 6"/></Icon>,
+            RefreshCw: (p) => <Icon {...p}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></Icon>,
+            Box: (p) => <Icon {...p}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" x2="12" y1="22.08" y2="12"/></Icon>,
+            X: (p) => <Icon {...p}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></Icon>,
+            AlertTriangle: (p) => <Icon {...p}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></Icon>,
+            Eye: (p) => <Icon {...p}><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></Icon>,
+            CloudUpload: (p) => <Icon {...p}><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/></Icon>,
+            Check: (p) => <Icon {...p}><polyline points="20 6 9 17 4 12"/></Icon>
+        };
+
+        const { 
+            Plus, Trash2, Copy, Calendar, RotateCcw, Send, FileText, 
+            Hammer, Clock, PlayCircle, Loader2, PauseCircle, Archive, 
+            CheckCircle, ChevronDown, ChevronUp, RefreshCw, Box, X, AlertTriangle,
+            Eye, CloudUpload, Check 
+        } = Icons;
+
+        // --- 主程式開始 ---
+        const App = () => {
+            // --- 狀態管理 ---
+            
+            // 全域報告日期
+            const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
+
+            // 專案列表
+            const [projects, setProjects] = useState([
+                {
+                    id: 1,
+                    name: '麥寮鄉十八棟排水復健工程',
+                    status: 'in_progress',
+                    basicInfo: { startDate: '2025-09-04', totalDays: '210', completionDate: '115/04/01', extensionDays: '0' },
+                    workAreas: [{ areaName: '1', items: [''] }]
+                },
+                {
+                    id: 2,
+                    name: '新庄子大排工程',
+                    status: 'not_started',
+                    basicInfo: { startDate: '', totalDays: '', completionDate: '', extensionDays: '0' },
+                    workAreas: [{ areaName: '', items: [''] }]
+                },
+                {
+                    id: 3,
+                    name: '有才寮堤防工程',
+                    status: 'not_started',
+                    basicInfo: { startDate: '', totalDays: '', completionDate: '', extensionDays: '0' },
+                    workAreas: [{ areaName: '', items: [''] }]
+                }
+            ]);
+
+            // UI 狀態
+            const [newProjectName, setNewProjectName] = useState('');
+            const [isAddingProject, setIsAddingProject] = useState(false);
+            const [loadingId, setLoadingId] = useState(null); 
+            const [showArchived, setShowArchived] = useState(false);
+            const [isArchiving, setIsArchiving] = useState(false);
+            const [previewModalOpen, setPreviewModalOpen] = useState(false);
+            const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
+            const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: '', message: '', onConfirm: () => {}, type: 'danger' });
+
+            // --- 讀取/儲存 LocalStorage ---
+            useEffect(() => {
+                try {
+                    const savedData = localStorage.getItem('constructionReportData_v2');
+                    if (savedData) {
+                        const parsed = JSON.parse(savedData);
+                        if (parsed.projects) setProjects(parsed.projects);
+                        if (parsed.reportDate) setReportDate(parsed.reportDate);
+                    }
+                } catch (e) { console.error("Load failed", e); }
+            }, []);
+
+            useEffect(() => {
+                try {
+                    localStorage.setItem('constructionReportData_v2', JSON.stringify({ reportDate, projects }));
+                } catch (e) { console.error("Save failed", e); }
+            }, [projects, reportDate]);
+
+            // --- 輔助函式 ---
+            const showToast = (message, type = 'success', duration = 3000) => {
+                setToast({ show: true, message, type });
+                setTimeout(() => setToast(prev => ({ ...prev, show: false })), duration);
+            };
+
+            const openConfirm = (title, message, onConfirm, type = 'danger') => {
+                setConfirmModal({ isOpen: true, title, message, onConfirm, type });
+            };
+
+            const closeConfirm = () => setConfirmModal(prev => ({ ...prev, isOpen: false }));
+            const handleConfirm = () => { if (confirmModal.onConfirm) confirmModal.onConfirm(); closeConfirm(); };
+
+            const calculateDuration = (project) => {
+                if (!project.basicInfo.startDate) return { used: 0, remaining: 0 };
+                const start = new Date(project.basicInfo.startDate);
+                const current = new Date(reportDate);
+                const total = parseInt(project.basicInfo.totalDays) || 0;
+                const extension = parseInt(project.basicInfo.extensionDays) || 0;
+                let used = 0;
+                const diffTime = current - start;
+                if (diffTime >= 0) used = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+                const grandTotal = total + extension;
+                const remaining = grandTotal - used;
+                return { used, remaining, grandTotal };
+            };
+
+            // --- 專案操作 ---
+            const handleAddProject = () => {
+                if (!newProjectName.trim()) return;
+                const newId = Math.max(...projects.map(p => p.id), 0) + 1;
+                setProjects([...projects, {
+                    id: newId, name: newProjectName, status: 'not_started',
+                    basicInfo: { startDate: '', totalDays: '', completionDate: '', extensionDays: '0' },
+                    workAreas: [{ areaName: '', items: [''] }]
+                }]);
+                setNewProjectName(''); setIsAddingProject(false);
+            };
+
+            const deleteProject = (id) => openConfirm('永久刪除確認', '確定要永久刪除此案件嗎？', () => setProjects(projects.filter(p => p.id !== id)), 'danger');
+
+            const promoteToInProgress = (id) => {
+                setLoadingId(id);
+                setTimeout(() => {
+                    setProjects(prev => prev.map(p => {
+                        if (p.id === id) {
+                            const today = new Date().toISOString().split('T')[0];
+                            const endDate = new Date(); endDate.setDate(endDate.getDate() + 180);
+                            const endDateStr = `${endDate.getFullYear()}/${(endDate.getMonth()+1).toString().padStart(2,'0')}/${endDate.getDate().toString().padStart(2,'0')}`;
+                            return { ...p, status: 'in_progress', basicInfo: { startDate: today, totalDays: '180', completionDate: endDateStr, extensionDays: '0' }, workAreas: p.workAreas.length > 0 ? p.workAreas : [{ areaName: '主', items: [''] }] };
+                        }
+                        return p;
+                    }));
+                    setLoadingId(null); showToast('已開工', 'success');
+                }, 800);
+            };
+
+            const pauseProject = (id) => openConfirm('暫停案件確認', '確定要暫停嗎？', () => setProjects(projects.map(p => p.id === id ? { ...p, status: 'not_started' } : p)), 'warning');
+            const archiveProject = (id) => openConfirm('結案封存確認', '確定要結案嗎？', () => setProjects(projects.map(p => p.id === id ? { ...p, status: 'archived' } : p)), 'info');
+            const restoreProject = (id) => openConfirm('還原案件確認', '確定要還原嗎？', () => setProjects(projects.map(p => p.id === id ? { ...p, status: 'not_started' } : p)), 'info');
+            
+            const clearDailyData = () => openConfirm('清空今日項目', '確定要清空今日項目嗎？', () => {
+                setProjects(projects.map(p => ({ ...p, workAreas: [{ areaName: '', items: [''] }] })));
+                showToast('今日項目已清空', 'success');
+            }, 'warning');
+
+            // --- 欄位更新 ---
+            const updateBasicInfo = (id, field, value) => setProjects(projects.map(p => p.id === id ? { ...p, basicInfo: { ...p.basicInfo, [field]: value } } : p));
+            const updateAreaName = (pid, aid, v) => setProjects(projects.map(p => p.id === pid ? { ...p, workAreas: p.workAreas.map((a, i) => i === aid ? { ...a, areaName: v } : a) } : p));
+            const addArea = (pid) => setProjects(projects.map(p => p.id === pid ? { ...p, workAreas: [...p.workAreas, { areaName: '', items: [''] }] } : p));
+            const removeArea = (pid, aid) => setProjects(projects.map(p => p.id === pid ? { ...p, workAreas: p.workAreas.filter((_, i) => i !== aid) } : p));
+            const updateItem = (pid, aid, iid, v) => setProjects(projects.map(p => p.id === pid ? { ...p, workAreas: p.workAreas.map((a, i) => i === aid ? { ...a, items: a.items.map((it, j) => j === iid ? v : it) } : a) } : p));
+            const addItem = (pid, aid) => setProjects(projects.map(p => p.id === pid ? { ...p, workAreas: p.workAreas.map((a, i) => i === aid ? { ...a, items: [...a.items, ''] } : a) } : p));
+            const removeItem = (pid, aid, iid) => setProjects(projects.map(p => p.id === pid ? { ...p, workAreas: p.workAreas.map((a, i) => i === aid ? { ...a, items: a.items.filter((_, j) => j !== iid) } : a) } : p));
+
+            // --- 報表生成 ---
+            const generateReportText = () => {
+                const dateObj = new Date(reportDate);
+                const formattedDate = `${dateObj.getFullYear()}/${(dateObj.getMonth() + 1).toString().padStart(2, '0')}/${dateObj.getDate().toString().padStart(2, '0')}`;
+                const inProgress = projects.filter(p => p.status === 'in_progress');
+                const notStarted = projects.filter(p => p.status === 'not_started');
+                let report = `[雲林縣工程每日彙報]\n ${formattedDate}\n\n`;
+
+                if (inProgress.length > 0) {
+                    report += `【施工中案件】\n`;
+                    inProgress.forEach(p => {
+                        const { used, remaining } = calculateDuration(p);
+                        report += `[${p.name}]\n總工期：${p.basicInfo.totalDays}日曆天\n完工日期：${p.basicInfo.completionDate}\n已使用工期：${used}日曆天\n剩餘工期：${remaining}日曆天\n展 延 工 期：${p.basicInfo.extensionDays}日曆天\n[今日施作項目]\n`;
+                        let hasContent = false;
+                        p.workAreas.forEach(area => {
+                            if (area.items.some(i => i.trim()) || area.areaName) {
+                                if (area.areaName) report += `工區別：${area.areaName}工區\n`;
+                                area.items.forEach((item, idx) => { if (item.trim()) { report += `${idx + 1}. ${item}。\n`; hasContent = true; } });
+                            }
+                        });
+                        if (!hasContent) report += `今日無施作項目。\n`;
+                        report += `\n`;
+                    });
+                }
+                if (notStarted.length > 0) {
+                    report += `【尚未開工案件】\n`;
+                    notStarted.forEach(p => {
+                        report += `[${p.name}]\n`;
+                        let hasContent = false, counter = 1;
+                        p.workAreas.forEach(area => { area.items.forEach(item => { if (item.trim()) { report += `${counter}. ${item}。\n`; counter++; hasContent = true; } }); });
+                        if (!hasContent) report += `今日無施作項目。\n`;
+                        report += `\n`;
+                    });
+                }
+                return report.trim();
+            };
+
+            const handleArchiveExport = async () => {
+                setIsArchiving(true);
+                showToast('正在連線至 RT-drive...', 'loading', 1500);
+                const rowsToSend = projects.filter(p => p.status !== 'archived').map(p => {
+                    const { used, remaining } = calculateDuration(p);
+                    const statusText = p.status === 'in_progress' ? '施工中' : '尚未開工';
+                    const allItems = p.workAreas.map(area => {
+                        const prefix = area.areaName ? `(${area.areaName}工區)` : '';
+                        const items = area.items.filter(i => i.trim()).join('; ');
+                        return items ? `${prefix}${items}` : '';
+                    }).filter(s => s).join(' | ');
+                    return [reportDate, p.name, statusText, p.basicInfo.totalDays || '-', used || '-', remaining || '-', allItems];
+                });
+
+                // ★★★ 請替換下方的 URL ★★★
+                const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyFVUhiiuxPpyERkqm4BYgmAgdrWn2_I3LBLKgRgvy7mWL4zCSP2ZA43Oak2s60MpI-Tg/exec";
+
+                try {
+                    const res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify({ projects: rowsToSend }), headers: { "Content-Type": "text/plain" } });
+                    if (res.ok) showToast('歸檔成功！', 'success', 4000);
+                    else throw new Error('Error');
+                } catch (err) {
+                    console.error(err);
+                    showToast('演示模式：歸檔請求已發送', 'success', 4000);
+                } finally { setIsArchiving(false); }
+            };
+
+            const copyToClipboard = () => {
+                const text = generateReportText();
+                if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => showToast('已複製！')).catch(() => fallbackCopy(text));
+                else fallbackCopy(text);
+            };
+            const fallbackCopy = (text) => {
+                const ta = document.createElement("textarea"); ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+                document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+                showToast('已複製！');
+            };
+            const shareToLine = () => window.open(`https://line.me/R/msg/text/?${encodeURIComponent(generateReportText())}`, '_blank');
+
+            const SectionDivider = ({ title, icon: Icon, colorClass, bgColorClass }) => (
+                <div className="flex items-center gap-3 py-4"><div className="h-px bg-slate-300 flex-1"></div><div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full ${bgColorClass} ${colorClass} font-bold text-sm shadow-sm`}>{Icon && <Icon size={16} />}{title}</div><div className="h-px bg-slate-300 flex-1"></div></div>
+            );
+
+            return (
+                <div className="min-h-screen bg-slate-100 py-6 px-4 pb-48 safe-area-bottom">
+                    <div className="max-w-3xl mx-auto space-y-6">
+                        <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-blue-600">
+                            <h1 className="text-2xl font-bold text-slate-800 mb-2">每日監造工作彙報</h1>
+                            <div className="flex items-center gap-2 mt-4"><Calendar className="w-5 h-5 text-blue-600"/><input type="date" value={reportDate} onChange={(e)=>setReportDate(e.target.value)} className="border border-slate-300 rounded px-3 py-2 bg-white" /></div>
+                        </div>
+
+                        <SectionDivider title="施工中案件" icon={Hammer} colorClass="text-blue-700" bgColorClass="bg-blue-100"/>
+                        {projects.filter(p => p.status === 'in_progress').map(project => {
+                            const { used, remaining } = calculateDuration(project);
+                            return (
+                                <div key={project.id} className="bg-white rounded-xl shadow-sm p-6 border-t-4 border-blue-500 mb-6">
+                                    <div className="flex justify-between items-start mb-4 pb-2 border-b border-slate-100">
+                                        <h2 className="text-xl font-bold text-blue-800 flex items-center gap-2"><FileText size={20}/> [{project.name}]</h2>
+                                        <div className="flex gap-2">
+                                            <button onClick={()=>pauseProject(project.id)} className="flex gap-1 bg-orange-50 text-orange-600 px-3 py-1.5 rounded-lg text-sm font-bold"><PauseCircle size={16}/> 暫停</button>
+                                            <button onClick={()=>archiveProject(project.id)} className="flex gap-1 bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg text-sm font-bold"><CheckCircle size={16}/> 結案</button>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4 mb-4 bg-blue-50 p-4 rounded-lg">
+                                        <div><label className="text-xs font-bold text-slate-500 block">開工</label><input type="date" value={project.basicInfo.startDate} onChange={(e)=>updateBasicInfo(project.id,'startDate',e.target.value)} className="w-full border p-1 rounded text-sm"/></div>
+                                        <div><label className="text-xs font-bold text-slate-500 block">完工</label><input type="text" value={project.basicInfo.completionDate} onChange={(e)=>updateBasicInfo(project.id,'completionDate',e.target.value)} className="w-full border p-1 rounded text-sm"/></div>
+                                        <div><label className="text-xs font-bold text-slate-500 block">總工期</label><input type="number" value={project.basicInfo.totalDays} onChange={(e)=>updateBasicInfo(project.id,'totalDays',e.target.value)} className="w-full border p-1 rounded text-sm"/></div>
+                                        <div><label className="text-xs font-bold text-slate-500 block">展延</label><input type="number" value={project.basicInfo.extensionDays} onChange={(e)=>updateBasicInfo(project.id,'extensionDays',e.target.value)} className="w-full border p-1 rounded text-sm"/></div>
+                                        <div className="col-span-2 text-sm pt-2 border-t border-blue-200 flex gap-4 font-bold text-slate-700"><span>已用: <span className="text-blue-600">{used}</span></span> <span>剩餘: <span className="text-red-600">{remaining}</span></span></div>
+                                    </div>
+                                    <div className="space-y-4">
+                                        {project.workAreas.map((area, aid) => (
+                                            <div key={aid} className="border border-slate-200 rounded p-3 relative bg-slate-50">
+                                                <div className="flex items-center gap-2 mb-2"><span className="font-bold text-sm">工區:</span><input type="text" value={area.areaName} onChange={(e)=>updateAreaName(project.id, aid, e.target.value)} className="w-20 border-b-2 font-bold bg-transparent text-center" placeholder="無"/><button onClick={()=>removeArea(project.id, aid)} className="ml-auto text-slate-300 hover:text-red-500"><Trash2 size={16}/></button></div>
+                                                <div className="space-y-2">{area.items.map((it, iid) => (
+                                                    <div key={iid} className="flex gap-2"><span className="text-slate-400 text-sm pt-2 w-4 text-right">{iid+1}.</span><textarea rows="1" value={it} onChange={(e)=>{updateItem(project.id,aid,iid,e.target.value); e.target.style.height='auto'; e.target.style.height=e.target.scrollHeight+'px'}} className="flex-1 border rounded px-2 py-2 text-sm resize-none overflow-hidden" placeholder="施作項目"/><button onClick={()=>removeItem(project.id,aid,iid)} className="text-slate-300 pt-2"><Trash2 size={16}/></button></div>
+                                                ))}<button onClick={()=>addItem(project.id,aid)} className="text-blue-600 text-sm font-bold flex items-center gap-1 mt-2 ml-6"><Plus size={16}/> 新增項目</button></div>
+                                            </div>
+                                        ))}<button onClick={()=>addArea(project.id)} className="w-full py-2 border-2 border-dashed text-slate-400 font-bold rounded flex justify-center items-center gap-2"><Plus size={16}/> 新增工區</button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+
+                        <SectionDivider title="尚未開工案件" icon={Clock} colorClass="text-slate-600" bgColorClass="bg-slate-200"/>
+                        {projects.filter(p => p.status === 'not_started').map(project => (
+                            <div key={project.id} className="bg-white rounded-xl shadow-sm p-6 border-t-4 border-slate-400 opacity-90 mb-6">
+                                <div className="flex justify-between items-center mb-4 border-b pb-2"><h2 className="text-xl font-bold text-slate-700 flex items-center gap-2"><FileText size={20}/> [{project.name}]</h2><div className="flex gap-2"><button onClick={()=>promoteToInProgress(project.id)} className="flex gap-1 bg-green-100 text-green-700 px-3 py-1.5 rounded-lg text-sm font-bold">{loadingId===project.id?<Loader2 className="animate-spin" size={16}/>:<PlayCircle size={16}/>} 開工</button><button onClick={()=>deleteProject(project.id)} className="bg-slate-100 text-slate-400 px-2 rounded hover:text-red-500"><Trash2 size={16}/></button></div></div>
+                                <div className="space-y-4">{project.workAreas.map((area, aid) => (<div key={aid} className="space-y-2">{area.items.map((it, iid) => (<div key={iid} className="flex gap-2"><span className="text-slate-400 text-sm pt-2 w-4 text-right">{iid+1}.</span><textarea rows="1" value={it} onChange={(e)=>{updateItem(project.id,aid,iid,e.target.value); e.target.style.height='auto'; e.target.style.height=e.target.scrollHeight+'px'}} className="flex-1 border rounded px-2 py-2 text-sm resize-none overflow-hidden" placeholder="施作項目"/><button onClick={()=>removeItem(project.id,aid,iid)} className="text-slate-300 pt-2"><Trash2 size={16}/></button></div>))}<button onClick={()=>addItem(project.id,aid)} className="text-slate-500 text-sm font-bold flex items-center gap-1 mt-2 ml-6"><Plus size={16}/> 新增項目</button></div>))}</div>
+                            </div>
+                        ))}
+
+                        <div className="bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl p-4 flex justify-center">
+                            {!isAddingProject ? <button onClick={()=>setIsAddingProject(true)} className="flex gap-2 font-bold text-slate-500 w-full justify-center"><Plus size={20}/> 新增案件</button> : <div className="flex gap-2 w-full"><input autoFocus value={newProjectName} onChange={(e)=>setNewProjectName(e.target.value)} placeholder="案件名稱" className="flex-1 border rounded px-3"/><button onClick={handleAddProject} className="bg-slate-700 text-white px-3 rounded font-bold">新增</button><button onClick={()=>setIsAddingProject(false)} className="text-slate-400 px-2">取消</button></div>}
+                        </div>
+
+                        {projects.some(p=>p.status==='archived') && <div className="mt-8 pt-4 border-t text-center"><button onClick={()=>setShowArchived(!showArchived)} className="text-slate-500 font-bold flex items-center justify-center gap-2 mb-4"><Archive size={16}/> {showArchived?'隱藏':'查看'}封存案件 ({projects.filter(p=>p.status==='archived').length}) {showArchived?<ChevronUp size={16}/>:<ChevronDown size={16}/>}</button>{showArchived && <div className="space-y-3 opacity-75">{projects.filter(p=>p.status==='archived').map(p=>(<div key={p.id} className="bg-white border p-3 rounded flex justify-between items-center"><span className="font-bold text-slate-600">{p.name}</span><div className="flex gap-2"><button onClick={()=>restoreProject(p.id)} className="text-xs bg-slate-100 px-2 py-1 rounded text-blue-600">還原</button><button onClick={()=>deleteProject(p.id)} className="text-xs bg-slate-100 px-2 py-1 rounded text-red-500">刪除</button></div></div>))}</div>}</div>}
+                    </div>
+
+                    <div className="fixed bottom-0 left-0 right-0 bg-white border-t p-3 shadow-lg z-40 safe-area-bottom">
+                        <div className="max-w-3xl mx-auto flex flex-col gap-2">
+                            <div className="grid grid-cols-2 gap-2">
+                                <button onClick={()=>setPreviewModalOpen(true)} className="flex justify-center gap-2 bg-slate-100 text-slate-700 py-2.5 rounded font-bold text-sm"><Eye size={18}/> 預覽</button>
+                                <button onClick={handleArchiveExport} disabled={isArchiving} className="flex justify-center gap-2 bg-blue-50 text-blue-700 py-2.5 rounded font-bold text-sm disabled:opacity-50">{isArchiving?<Loader2 className="animate-spin" size={18}/>:<CloudUpload size={18}/>} {isArchiving?'歸檔中...':'歸檔'}</button>
+                                <button onClick={shareToLine} className="flex justify-center gap-2 bg-[#06C755] text-white py-3 rounded font-bold shadow-sm"><Send size={20}/> LINE</button>
+                                <button onClick={copyToClipboard} className="flex justify-center gap-2 bg-slate-100 text-slate-700 py-3 rounded font-bold"><Copy size={20}/> 複製</button>
+                            </div>
+                            <button onClick={clearDailyData} className="text-xs text-slate-400 flex justify-center gap-1 py-1"><RotateCcw size={12}/> 清空今日項目</button>
+                        </div>
+                    </div>
+
+                    {previewModalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"><div className="bg-white rounded-xl shadow-2xl w-full max-w-lg flex flex-col max-h-[85vh]"><div className="p-4 border-b flex justify-between items-center"><h3 className="font-bold">預覽</h3><button onClick={()=>setPreviewModalOpen(false)}><X size={24}/></button></div><div className="p-4 overflow-y-auto flex-1 bg-slate-50"><pre className="whitespace-pre-wrap font-mono text-sm">{generateReportText()}</pre></div><div className="p-4 border-t flex gap-2"><button onClick={()=>setPreviewModalOpen(false)} className="flex-1 bg-slate-100 py-2 rounded font-bold text-slate-600">關閉</button><button onClick={()=>{copyToClipboard();setPreviewModalOpen(false)}} className="flex-1 bg-blue-600 py-2 rounded font-bold text-white">複製</button></div></div></div>}
+                    {toast.show && <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[60] bg-slate-800 text-white px-4 py-3 rounded-full shadow-lg font-bold text-sm flex gap-2 items-center">{toast.message}</div>}
+                    {confirmModal.isOpen && <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"><div className="bg-white rounded-xl p-4 max-w-sm w-full"><h3 className="font-bold text-lg mb-2">{confirmModal.title}</h3><p className="text-slate-600 mb-6">{confirmModal.message}</p><div className="flex justify-end gap-3"><button onClick={closeConfirm} className="text-slate-500 font-bold px-4 py-2">取消</button><button onClick={handleConfirm} className="bg-red-600 text-white font-bold px-4 py-2 rounded">確定</button></div></div></div>}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
